@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "BOSS 投递助手",
+  "version": "1.2.4",
+  "description": "读取 BOSS 当前筛选结果，生成职位队列并自动逐个投递。",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.zhipin.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
