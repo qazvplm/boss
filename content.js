@@ -28,7 +28,7 @@
 
   const WORDS = {
     excludeDefault: ['\u5916\u5305', '\u57f9\u8bad', '\u9500\u552e', '\u5ba2\u670d', '\u4fdd\u9669'],
-    card: ['\u85aa', '\u7ecf\u9a8c', '\u5b66\u5386', '\u516c\u53f8', '\u804c\u4f4d', '\u62db\u8058', '\u6c9f\u901a', '\u6295\u9012'],
+    card: ['\u85aa', '\u7ecf\u9a8c', '\u5b66\u5386', '\u516c\u53f8', '\u804c\u4f4d', '\u62db\u8058', '\u6c9f\u901a', '\u6295\u9012', '\u5b9e\u4e60', '\u5143/\u5929', '/\u5929'],
     applied: ['\u5df2\u6c9f\u901a', '\u5df2\u6295\u9012', '\u7ee7\u7eed\u6c9f\u901a', '\u5df2\u7533\u8bf7'],
     applyButtons: ['\u7acb\u5373\u6c9f\u901a', '\u6295\u9012', '\u7533\u8bf7\u804c\u4f4d', '\u7ee7\u7eed\u6c9f\u901a'],
     success: ['\u6295\u9012\u6210\u529f', '\u6c9f\u901a\u6210\u529f', '\u5df2\u53d1\u8d77\u6c9f\u901a', '\u53d1\u9001\u6210\u529f', '\u5df2\u6210\u529f', '\u5df2\u5411BOSS\u53d1\u9001\u6d88\u606f', '\u5411BOSS\u53d1\u9001\u6d88\u606f'],
@@ -97,7 +97,7 @@
     for (const selector of selectors) {
       const cards = Array.from(document.querySelectorAll(selector)).filter(el => {
         const text = textOf(el);
-        return text && (/[Kk]/.test(text) || includesAny(text, WORDS.card));
+        return text && (/[Kk]/.test(text) || /\d+-\d+(\u5143\/\u5929|\/\u5929)/.test(text) || includesAny(text, WORDS.card));
       });
       if (cards.length) return cards;
     }
