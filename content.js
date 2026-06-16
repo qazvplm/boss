@@ -65,6 +65,28 @@
     return words.some(word => text.includes(word));
   }
 
+  function applyButtonSelector() {
+    return 'button,a,[role="button"],.btn,[class*="btn"],[class*="button"],[class*="op"],[class*="chat"],[class*="apply"],span,div';
+  }
+
+  function isApplyButtonText(text) {
+    return includesAny(text, WORDS.applyButtons) && !includesAny(text, WORDS.applied);
+  }
+
+  function isSmallControl(el) {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.width <= 360 && rect.height <= 120;
+  }
+
+  function hasApplyButtonChild(el) {
+    return Array.from(el.children).some(child => visible(child) && isSmallControl(child) && isApplyButtonText(textOf(child)));
+  }
+
+  function isApplyButton(el) {
+    const text = textOf(el);
+    return visible(el) && isSmallControl(el) && text.length <= 40 && isApplyButtonText(text) && !hasApplyButtonChild(el);
+  }
+
   function loadConfig() {
     try {
       cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
@@ -313,16 +335,23 @@
     setStatus(`\u5df2\u6253\u5f00\uff1a${job.title}`);
   }
 
+  function applyButtonCandidates(scope) {
+    if (!scope || !scope.querySelectorAll) return [];
+    const roots = scope.nodeType === 1 ? [scope] : [];
+    return roots.concat(Array.from(scope.querySelectorAll(applyButtonSelector())));
+  }
+
   function findApplyButton(scope) {
-    const candidates = Array.from(scope.querySelectorAll('button,a,[role="button"],.btn,[class*="btn"]'));
-    return candidates.find(el => {
-      const text = textOf(el);
-      return visible(el) && includesAny(text, WORDS.applyButtons) && !includesAny(text, WORDS.applied);
-    });
+    const candidates = applyButtonCandidates(scope);
+    return candidates.find(isApplyButton);
   }
 
   function closestJobCard(el) {
     return el ? el.closest('.job-list-box li,.job-card-wrapper,.search-job-result li,.job-card-box,[class*="job-card"]') : null;
+  }
+
+  function insideJobList(el) {
+    return Boolean(el && el.closest('.job-list-box,.search-job-result'));
   }
 
   function sameCard(a, b) {
@@ -377,14 +406,38 @@
       if (button) return button;
     }
 
-    const candidates = Array.from(document.querySelectorAll('button,a,[role="button"],.btn,[class*="btn"]'));
-    return candidates.find(el => {
-      const card = closestJobCard(el);
+    const candidates = applyButtonCandidates(document);
+    const strictButton = candidates.find(el => {
+      const card = insideJobList(el) ? closestJobCard(el) : null;
       if (card && !sameCard(card, job.card)) return false;
       if (card && sameCard(card, job.card)) return false;
-      const text = textOf(el);
-      return visible(el) && includesAny(text, WORDS.applyButtons) && !includesAny(text, WORDS.applied) && looksLikeCurrentDetail(el.closest('[class*="detail"],.job-detail-box,.job-detail,.detail-box') || el.parentElement || el, job);
+      return isApplyButton(el) && looksLikeCurrentDetail(el.closest('[class*="detail"],.job-detail-box,.job-detail,.detail-box') || el.parentElement || el, job);
     });
+    if (strictButton) return strictButton;
+
+    const looseButtons = candidates.filter(el => {
+      if (!isApplyButton(el)) return false;
+      const card = insideJobList(el) ? closestJobCard(el) : null;
+      return !card || sameCard(card, job.card);
+    });
+    return looseButtons.find(el => textOf(el).includes('\u7acb\u5373\u6c9f\u901a')) ||
+      looseButtons.find(el => textOf(el).includes('\u6295\u9012')) ||
+      looseButtons.find(el => textOf(el).includes('\u7533\u8bf7\u804c\u4f4d')) ||
+      looseButtons[0] ||
+      null;
+  }
+
+  async function waitForApplyButtonForJob(job, scopes) {
+    const deadline = Date.now() + 5000;
+    let currentScopes = scopes || [];
+    while (Date.now() < deadline) {
+      const freshScopes = findDetailScopes(job);
+      if (freshScopes.length) currentScopes = freshScopes;
+      const button = findApplyButtonForJob(job, currentScopes);
+      if (button) return button;
+      await wait(250);
+    }
+    return null;
   }
 
   function findDialogButton(words) {
@@ -622,16 +675,16 @@
       if (job.card && typeof job.card.scrollIntoView === 'function') job.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       await wait(500);
 
-      job.card.click();
+      clickElement(job.card);
       const detailScopes = await waitForCurrentDetail(job);
-      let btn = findApplyButtonForJob(job, detailScopes);
+      let btn = await waitForApplyButtonForJob(job, detailScopes);
 
       if (!btn) {
         setStatus(`\u672a\u627e\u5230\u6295\u9012\u6309\u94ae\uff0c\u8df3\u8fc7\uff1a${job.title}`);
         return false;
       }
 
-      btn.click();
+      clickElement(btn);
       setStatus(`\u5df2\u70b9\u51fb\uff1a${textOf(btn)}\uff0c\u7b49\u5f85\u6210\u529f\u63d0\u793a...`);
       await wait(1200);
 
